@@ -26,13 +26,13 @@
     </script>
     <!-- Font Awesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Identity Services (GIS) SDK -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
     <style>
-        /* Tối ưu trải nghiệm chạm & cuộn trên mobile */
         body {
             -webkit-tap-highlight-color: transparent;
             user-select: none;
         }
-        /* Custom Scrollbar */
         ::-webkit-scrollbar {
             width: 6px;
         }
@@ -50,20 +50,15 @@
 </head>
 <body class="bg-slate-950 text-slate-100 h-full flex flex-col font-sans overflow-hidden">
 
-    <!-- CẤU HÌNH API KEYS VÀ FOLDER ID MẶC ĐỊNH -->
+    <!-- CẤU HÌNH MẶC ĐỊNH DUY NHẤT HỆ THỐNG -->
     <script>
-        /**
-         * DANH SÁCH GOOGLE DRIVE API KEYS (Client-side Load Balancing)
-         * Thêm nhiều key để tự động xoay vòng khi hết quota (403/429)
-         */
-        const DEFAULT_API_KEYS = [
-            "YOUR_GOOGLE_DRIVE_API_KEY_1",
-            "YOUR_GOOGLE_DRIVE_API_KEY_2",
-            "YOUR_GOOGLE_DRIVE_API_KEY_3"
-        ];
+        // Cố định duy nhất Folder ID Google Drive của bạn
+        const DEFAULT_FOLDER_ID = "1FmMVNYa9FIHdpInvf_EWPcDMng4ZVoKv";
 
-        // Folder ID mặc định trên Google Drive chứa các tập audio
-        const DEFAULT_FOLDER_ID = "1A2B3C4D5E6F7G8H9I0J"; 
+        // Danh sách API Keys mặc định (Nếu dùng API Key)
+        const DEFAULT_API_KEYS = [
+            "YOUR_GOOGLE_DRIVE_API_KEY_1"
+        ];
     </script>
 
     <!-- HEADER / THANH TIÊU ĐỀ -->
@@ -74,10 +69,15 @@
             </div>
             <div class="truncate">
                 <h1 class="font-bold text-base text-slate-100 truncate tracking-tight">Audio Book Player</h1>
-                <p id="folder-status" class="text-xs text-slate-400 truncate">Đang tải dữ liệu...</p>
+                <p id="folder-status" class="text-xs text-slate-400 truncate">Đang kết nối Drive...</p>
             </div>
         </div>
         <div class="flex items-center space-x-2 shrink-0">
+            <!-- Nút đăng nhập Google -->
+            <button id="btn-google-login" class="px-2.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold flex items-center space-x-1.5 transition shadow-sm">
+                <i class="fa-brands fa-google text-xs"></i>
+                <span id="login-text">Đăng nhập Google</span>
+            </button>
             <button id="btn-refresh" class="w-9 h-9 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition" title="Làm mới">
                 <i class="fa-solid fa-rotate-right text-sm"></i>
             </button>
@@ -153,17 +153,14 @@
 
             <!-- Hàng nút điều khiển chính -->
             <div class="flex items-center justify-center space-x-3 sm:space-x-5 py-1">
-                <!-- Tua lùi 30s -->
                 <button id="btn-bwd-30" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-white transition" title="Lùi 30s">
                     <i class="fa-solid fa-rotate-left text-xs"></i>
                     <span class="text-[9px] font-bold -ml-1">30</span>
                 </button>
-                <!-- Tua lùi 15s -->
                 <button id="btn-bwd-15" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-white transition" title="Lùi 15s">
                     <i class="fa-solid fa-rotate-left text-xs"></i>
                     <span class="text-[9px] font-bold -ml-1">15</span>
                 </button>
-                <!-- Tập trước -->
                 <button id="btn-prev" class="w-9 h-9 flex items-center justify-center text-slate-300 hover:text-white transition" title="Tập trước">
                     <i class="fa-solid fa-backward-step text-base"></i>
                 </button>
@@ -173,16 +170,13 @@
                     <i class="fa-solid fa-play text-lg ml-0.5" id="play-icon"></i>
                 </button>
 
-                <!-- Tập kế tiếp -->
                 <button id="btn-next" class="w-9 h-9 flex items-center justify-center text-slate-300 hover:text-white transition" title="Tập tiếp">
                     <i class="fa-solid fa-forward-step text-base"></i>
                 </button>
-                <!-- Tua tới 15s -->
                 <button id="btn-fwd-15" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-white transition" title="Tới 15s">
                     <i class="fa-solid fa-rotate-right text-xs"></i>
                     <span class="text-[9px] font-bold -ml-1">15</span>
                 </button>
-                <!-- Tua tới 30s -->
                 <button id="btn-fwd-30" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-white transition" title="Tới 30s">
                     <i class="fa-solid fa-rotate-right text-xs"></i>
                     <span class="text-[9px] font-bold -ml-1">30</span>
@@ -191,7 +185,7 @@
         </div>
     </footer>
 
-    <!-- MODAL CÀI ĐẶT (SETTINGS MODAL) -->
+    <!-- MODAL CÀI ĐẶT -->
     <div id="modal-settings" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
         <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
             <div class="flex items-center justify-between border-b border-slate-800 pb-3">
@@ -207,23 +201,21 @@
             <div class="space-y-3">
                 <div>
                     <label class="block text-xs font-medium text-slate-300 mb-1">Google Drive Folder ID:</label>
-                    <input type="text" id="input-folder-id" placeholder="Nhập Folder ID..." 
-                           class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500">
-                    <p class="text-[10px] text-slate-500 mt-1">Chuỗi ký tự phía sau `/folders/` trên đường dẫn Google Drive công khai.</p>
+                    <input type="text" id="input-folder-id" readonly disabled
+                           class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-cyan-300 opacity-80 cursor-not-allowed">
+                    <p class="text-[10px] text-slate-500 mt-1">Đã cố định duy nhất Folder ID của bạn.</p>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-medium text-slate-300 mb-1">API Keys Cá Nhân (Tùy chọn):</label>
-                    <textarea id="input-api-keys" rows="3" placeholder="Nhập mỗi API Key trên 1 dòng..." 
-                              class="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-cyan-500"></textarea>
-                    <p class="text-[10px] text-slate-500 mt-1">Hệ thống sẽ xoay vòng danh sách này. Nếu để trống sẽ dùng danh sách API Key mặc định.</p>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Google OAuth Client ID (Khi đăng nhập Google):</label>
+                    <input type="text" id="input-oauth-client-id" placeholder="Nhập OAuth Client ID (tùy chọn)..." 
+                           class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 focus:outline-none focus:border-cyan-500">
                 </div>
 
-                <div class="bg-slate-950/60 rounded-lg p-3 border border-slate-800 space-y-1">
-                    <div class="flex justify-between text-xs text-slate-400">
-                        <span>API Key hiện tại đang hoạt động:</span>
-                        <span id="active-key-index" class="font-mono text-cyan-400 font-bold">#1</span>
-                    </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">API Keys Cá Nhân (Nếu không dùng Đăng nhập Google):</label>
+                    <textarea id="input-api-keys" rows="2" placeholder="Nhập mỗi API Key trên 1 dòng..." 
+                              class="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-cyan-500"></textarea>
                 </div>
             </div>
 
@@ -238,7 +230,7 @@
         </div>
     </div>
 
-    <!-- MODAL HẸN GIỜ TẮT (SLEEP TIMER MODAL) -->
+    <!-- MODAL HẸN GIỜ TẮT -->
     <div id="modal-timer" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
         <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-xs w-full p-4 space-y-3 shadow-2xl">
             <h3 class="font-bold text-sm text-slate-100 border-b border-slate-800 pb-2">Hẹn giờ tắt audio</h3>
@@ -253,11 +245,15 @@
         </div>
     </div>
 
-    <!-- SCRIPT CHÍNH XỬ LÝ LOGIC (JAVASCRIPT) -->
+    <!-- SCRIPT LOGIC JAVASCRIPT -->
     <script>
-        // ==========================================
-        // 1. MANAGEMENT & LOAD BALANCING API KEYS
-        // ==========================================
+        // Folder ID cố định duy nhất
+        const FIXED_FOLDER_ID = "1FmMVNYa9FIHdpInvf_EWPcDMng4ZVoKv";
+
+        // OAuth Token & API Key State
+        let googleAccessToken = localStorage.getItem('google_access_token') || null;
+        let tokenClient = null;
+
         class DriveAPIManager {
             constructor() {
                 this.keyIndex = 0;
@@ -274,7 +270,7 @@
             }
 
             get folderId() {
-                return localStorage.getItem('current_folder_id') || DEFAULT_FOLDER_ID;
+                return FIXED_FOLDER_ID;
             }
 
             getCurrentKey() {
@@ -287,86 +283,146 @@
                 const activeKeys = this.keys;
                 if (activeKeys.length <= 1) return;
                 this.keyIndex = (this.keyIndex + 1) % activeKeys.length;
-                console.warn(`[API Balancer] Đã chuyển sang API Key chỉ số: #${this.keyIndex + 1}`);
-                document.getElementById('active-key-index').textContent = `#${this.keyIndex + 1}`;
             }
 
-            // Gọi API với cơ chế tự động xoay vòng Key khi gặp lỗi 403/429
             async fetchWithRetry(urlBuilder, maxAttempts = null) {
+                // Nếu người dùng đã Đăng nhập Google OAuth Access Token
+                if (googleAccessToken) {
+                    let baseUrl = `https://www.googleapis.com/drive/v3/files?q='${FIXED_FOLDER_ID}'+in+parents+and+trashed=false&fields=nextPageToken,files(id,name,mimeType,size)&pageSize=100`;
+                    try {
+                        const response = await fetch(baseUrl, {
+                            headers: { 'Authorization': `Bearer ${googleAccessToken}` }
+                        });
+                        if (response.ok) return response;
+                        if (response.status === 401) {
+                            console.warn('[OAuth] Access token hết hạn, chuyển sang API Key...');
+                            googleAccessToken = null;
+                            localStorage.removeItem('google_access_token');
+                            updateAuthUI();
+                        }
+                    } catch(e) {
+                        console.error('[OAuth Fetch Error]', e);
+                    }
+                }
+
+                // Nếu không có Token -> Dùng API Key
                 const activeKeys = this.keys;
                 const attempts = maxAttempts || Math.max(activeKeys.length * 2, 4);
 
                 for (let i = 0; i < attempts; i++) {
                     const apiKey = this.getCurrentKey();
-                    const url = urlBuilder(apiKey);
+                    const url = urlBuilder(apiKey, FIXED_FOLDER_ID);
                     try {
                         const response = await fetch(url);
                         if (response.status === 403 || response.status === 429) {
-                            console.warn(`[Drive API] Key #${this.keyIndex + 1} hết quota hoặc bị hạn chế (${response.status}). Thử key tiếp theo...`);
                             this.rotateKey();
                             continue;
                         }
                         if (!response.ok) {
-                            throw new Error(`HTTP Error: ${response.status}`);
+                            const errBody = await response.text();
+                            throw new Error(`HTTP ${response.status}: ${errBody}`);
                         }
                         return response;
                     } catch (err) {
-                        console.error(`[Fetch Attempt ${i + 1}] Lỗi:`, err);
                         if (i === attempts - 1) throw err;
                         this.rotateKey();
                     }
                 }
-                throw new Error("Tất cả API Key đều bị giới hạn hoặc không kết nối được.");
+                throw new Error("Không thể kết nối Google Drive API. Bạn hãy nhấp nút 'Đăng nhập Google' ở góc trên để tự động xác thực bằng tài khoản Google của bạn!");
             }
         }
 
         const apiManager = new DriveAPIManager();
 
-        // ==========================================
-        // 2. PHÁT AUDIO VÀ MEDIA SESSION
-        // ==========================================
+        // GIS Google OAuth Init
+        function initGoogleAuth() {
+            const clientId = localStorage.getItem('oauth_client_id') || '';
+            if (clientId && window.google && window.google.accounts) {
+                tokenClient = google.accounts.oauth2.initTokenClient({
+                    client_id: clientId,
+                    scope: 'https://www.googleapis.com/auth/drive.readonly',
+                    callback: (tokenResponse) => {
+                        if (tokenResponse && tokenResponse.access_token) {
+                            googleAccessToken = tokenResponse.access_token;
+                            localStorage.setItem('google_access_token', googleAccessToken);
+                            updateAuthUI();
+                            fetchAudioFiles();
+                        }
+                    },
+                });
+            }
+            updateAuthUI();
+        }
+
+        function updateAuthUI() {
+            const loginBtn = document.getElementById('btn-google-login');
+            const loginText = document.getElementById('login-text');
+            if (googleAccessToken) {
+                loginText.textContent = "Đã đăng nhập Google";
+                loginBtn.className = "px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center space-x-1.5 transition shadow-sm";
+            } else {
+                loginText.textContent = "Đăng nhập Google";
+                loginBtn.className = "px-2.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold flex items-center space-x-1.5 transition shadow-sm";
+            }
+        }
+
+        document.getElementById('btn-google-login').addEventListener('click', () => {
+            if (googleAccessToken) {
+                if (confirm("Bạn muốn đăng xuất tài khoản Google khỏi ứng dụng?")) {
+                    googleAccessToken = null;
+                    localStorage.removeItem('google_access_token');
+                    updateAuthUI();
+                    fetchAudioFiles();
+                }
+                return;
+            }
+
+            const clientId = localStorage.getItem('oauth_client_id');
+            if (!clientId) {
+                const inputId = prompt("Nhập Google OAuth Client ID của bạn (Hoặc sử dụng API Key cá nhân trong Cài đặt):");
+                if (inputId) {
+                    localStorage.setItem('oauth_client_id', inputId.trim());
+                    initGoogleAuth();
+                    if (tokenClient) tokenClient.requestAccessToken();
+                }
+            } else {
+                if (!tokenClient) initGoogleAuth();
+                if (tokenClient) tokenClient.requestAccessToken();
+            }
+        });
+
+        // Audio & State
         const audio = new Audio();
         let episodes = [];
         let currentEpisodeIndex = -1;
         let sleepTimerId = null;
-        let sleepTimerMode = null; // minutes or 'end'
+        let sleepTimerMode = null;
         const speeds = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
-        let currentSpeedIndex = 1; // Default 1.0x
+        let currentSpeedIndex = 1;
 
-        // Khôi phục danh sách tập đã xem xong
         function getCompletedSet() {
-            const folderId = apiManager.folderId;
-            const key = `completed_episodes_${folderId}`;
+            const key = `completed_episodes_${FIXED_FOLDER_ID}`;
             return new Set(JSON.parse(localStorage.getItem(key) || '[]'));
         }
 
         function saveCompletedEpisode(fileId) {
-            const folderId = apiManager.folderId;
-            const key = `completed_episodes_${folderId}`;
+            const key = `completed_episodes_${FIXED_FOLDER_ID}`;
             const set = getCompletedSet();
             set.add(fileId);
             localStorage.setItem(key, JSON.stringify(Array.from(set)));
         }
 
         function savePlaybackProgress(fileId, time) {
-            const folderId = apiManager.folderId;
-            const state = {
-                fileId: fileId,
-                currentTime: time,
-                updatedAt: Date.now()
-            };
-            localStorage.setItem(`playback_state_${folderId}`, JSON.stringify(state));
+            const state = { fileId: fileId, currentTime: time, updatedAt: Date.now() };
+            localStorage.setItem(`playback_state_${FIXED_FOLDER_ID}`, JSON.stringify(state));
         }
 
         function getSavedPlaybackProgress() {
-            const folderId = apiManager.folderId;
-            const saved = localStorage.getItem(`playback_state_${folderId}`);
+            const saved = localStorage.getItem(`playback_state_${FIXED_FOLDER_ID}`);
             return saved ? JSON.parse(saved) : null;
         }
 
-        // ==========================================
-        // 3. TẢI DANH SÁCH FILE TỪ GOOGLE DRIVE (v3)
-        // ==========================================
+        // FETCH AUDIO FILES
         async function fetchAudioFiles() {
             const spinner = document.getElementById('loading-spinner');
             const listEl = document.getElementById('episodes-list');
@@ -375,15 +431,15 @@
 
             spinner.classList.remove('hidden');
             listEl.innerHTML = '';
-            statusEl.textContent = `Folder ID: ${apiManager.folderId}`;
+            statusEl.textContent = `ID: ${FIXED_FOLDER_ID}`;
 
             let allFiles = [];
             let pageToken = null;
 
             try {
                 do {
-                    const urlBuilder = (apiKey) => {
-                        let u = `https://www.googleapis.com/drive/v3/files?q='${apiManager.folderId}'+in+parents+and+trashed=false&fields=nextPageToken,files(id,name,mimeType,size)&pageSize=100&key=${apiKey}`;
+                    const urlBuilder = (apiKey, folderId) => {
+                        let u = `https://www.googleapis.com/drive/v3/files?q='${encodeURIComponent(folderId)}'+in+parents+and+trashed=false&fields=nextPageToken,files(id,name,mimeType,size)&pageSize=100&key=${encodeURIComponent(apiKey)}`;
                         if (pageToken) u += `&pageToken=${encodeURIComponent(pageToken)}`;
                         return u;
                     };
@@ -401,7 +457,6 @@
                     pageToken = data.nextPageToken || null;
                 } while (pageToken);
 
-                // Sắp xếp tự nhiên (Natural Sort: Tập 1, Tập 2 ... Tập 10)
                 allFiles.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
 
                 episodes = allFiles;
@@ -422,17 +477,14 @@
                 listEl.innerHTML = `
                     <div class="bg-red-950/40 border border-red-800/60 rounded-xl p-4 text-center text-red-400 space-y-2">
                         <i class="fa-solid fa-triangle-exclamation text-2xl"></i>
-                        <p class="text-xs font-semibold">Không thể truy cập thư mục Google Drive!</p>
-                        <p class="text-[11px] text-red-300 opacity-80">${err.message || 'Hãy kiểm tra lại Folder ID hoặc API Key trong Cài đặt.'}</p>
+                        <p class="text-xs font-semibold">Chưa kết nối được Google Drive!</p>
+                        <p class="text-[11px] text-red-300 opacity-80">${escapeHtml(err.message)}</p>
                     </div>`;
             } finally {
                 spinner.classList.add('hidden');
             }
         }
 
-        // ==========================================
-        // 4. RENDER VÀ HIỂN THỊ DANH SÁCH TẬP
-        // ==========================================
         function renderEpisodesList(items) {
             const listEl = document.getElementById('episodes-list');
             const completedSet = getCompletedSet();
@@ -482,7 +534,6 @@
                 `;
             }).join('');
 
-            // Gắn sự kiện click nghe tập
             document.querySelectorAll('.episode-item').forEach(el => {
                 el.addEventListener('click', (e) => {
                     if (e.target.closest('.btn-toggle-complete')) return;
@@ -491,7 +542,6 @@
                 });
             });
 
-            // Gắn sự kiện đánh dấu hoàn thành
             document.querySelectorAll('.btn-toggle-complete').forEach(btn => {
                 btn.addEventListener('click', (e) => {
                     e.stopPropagation();
@@ -502,43 +552,41 @@
                     } else {
                         set.add(fileId);
                     }
-                    localStorage.setItem(`completed_episodes_${apiManager.folderId}`, JSON.stringify(Array.from(set)));
+                    localStorage.setItem(`completed_episodes_${FIXED_FOLDER_ID}`, JSON.stringify(Array.from(set)));
                     renderEpisodesList(episodes);
                 });
             });
         }
 
-        // ==========================================
-        // 5. LOGIC PHÁT TRUYỆN AUDIOPLAYER
-        // ==========================================
         function playEpisode(index, autoStart = true, seekTime = 0) {
             if (index < 0 || index >= episodes.length) return;
 
             currentEpisodeIndex = index;
             const ep = episodes[index];
 
-            // Cập nhật giao diện Player
             document.getElementById('player-title').textContent = ep.name;
             document.getElementById('player-subtitle').textContent = `Tập ${index + 1} / ${episodes.length}`;
             
-            // Xây dựng URL trực tiếp từ Google Drive Stream
-            const streamUrl = `https://www.googleapis.com/drive/v3/files/${ep.id}?alt=media&key=${apiManager.getCurrentKey()}`;
-            
+            let streamUrl = '';
+            if (googleAccessToken) {
+                streamUrl = `https://www.googleapis.com/drive/v3/files/${ep.id}?alt=media&access_token=${googleAccessToken}`;
+            } else {
+                streamUrl = `https://www.googleapis.com/drive/v3/files/${ep.id}?alt=media&key=${apiManager.getCurrentKey()}`;
+            }
+
             audio.src = streamUrl;
             audio.playbackRate = speeds[currentSpeedIndex];
 
-            // Xử lý tua lại vị trí lưu dở nếu có
-            if (seekTime > 0) {
-                audio.currentTime = seekTime;
-            }
+            if (seekTime > 0) audio.currentTime = seekTime;
 
             if (autoStart) {
                 audio.play().catch(err => {
-                    console.warn("Lỗi auto-play hoặc cần xoay key:", err);
-                    // Nếu lỗi do key 403, thử xoay key và phát lại
-                    apiManager.rotateKey();
-                    audio.src = `https://www.googleapis.com/drive/v3/files/${ep.id}?alt=media&key=${apiManager.getCurrentKey()}`;
-                    audio.play();
+                    console.warn("Lỗi auto-play:", err);
+                    if (!googleAccessToken) {
+                        apiManager.rotateKey();
+                        audio.src = `https://www.googleapis.com/drive/v3/files/${ep.id}?alt=media&key=${apiManager.getCurrentKey()}`;
+                        audio.play();
+                    }
                 });
             }
 
@@ -546,7 +594,6 @@
             updateMediaSession(ep);
             renderEpisodesList(episodes);
 
-            // Cuộn tập đang nghe vào tầm nhìn
             const activeEl = document.querySelector(`.episode-item[data-index="${index}"]`);
             if (activeEl) {
                 activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -556,7 +603,6 @@
         function restoreLastState() {
             const saved = getSavedPlaybackProgress();
             if (!saved) return;
-
             const idx = episodes.findIndex(e => e.id === saved.fileId);
             if (idx !== -1) {
                 playEpisode(idx, false, saved.currentTime);
@@ -565,23 +611,16 @@
 
         function updatePlayIcon(isPlaying) {
             const icon = document.getElementById('play-icon');
-            if (isPlaying) {
-                icon.className = 'fa-solid fa-pause text-lg';
-            } else {
-                icon.className = 'fa-solid fa-play text-lg ml-0.5';
-            }
+            icon.className = isPlaying ? 'fa-solid fa-pause text-lg' : 'fa-solid fa-play text-lg ml-0.5';
         }
 
-        // Cập nhật Media Session API cho màn hình khóa điện thoại
         function updateMediaSession(ep) {
             if ('mediaSession' in navigator) {
                 navigator.mediaSession.metadata = new MediaMetadata({
                     title: ep.name,
                     artist: 'Audio Book Player',
                     album: `Google Drive Stream (${currentEpisodeIndex + 1}/${episodes.length})`,
-                    artwork: [
-                        { src: 'https://cdn-icons-png.flaticon.com/512/3659/3659738.png', sizes: '512x512', type: 'image/png' }
-                    ]
+                    artwork: [{ src: 'https://cdn-icons-png.flaticon.com/512/3659/3659738.png', sizes: '512x512', type: 'image/png' }]
                 });
 
                 navigator.mediaSession.setActionHandler('play', () => { audio.play(); updatePlayIcon(true); });
@@ -593,11 +632,8 @@
             }
         }
 
-        // ==========================================
-        // 6. EVENT LISTENERS ĐIỀU KHIỂN AUDIO
-        // ==========================================
-        const playPauseBtn = document.getElementById('btn-play-pause');
-        playPauseBtn.addEventListener('click', () => {
+        // CONTROLS
+        document.getElementById('btn-play-pause').addEventListener('click', () => {
             if (currentEpisodeIndex === -1 && episodes.length > 0) {
                 playEpisode(0);
                 return;
@@ -619,7 +655,6 @@
         document.getElementById('btn-bwd-30').addEventListener('click', () => audio.currentTime = Math.max(audio.currentTime - 30, 0));
         document.getElementById('btn-fwd-30').addEventListener('click', () => audio.currentTime = Math.min(audio.currentTime + 30, audio.duration || 0));
 
-        // Cập nhật thanh tiến độ
         const progressBar = document.getElementById('progress-bar');
         const timeCurrent = document.getElementById('time-current');
         const timeDuration = document.getElementById('time-duration');
@@ -631,7 +666,6 @@
                 timeCurrent.textContent = formatTime(audio.currentTime);
                 timeDuration.textContent = formatTime(audio.duration);
 
-                // Lưu tiến độ vào localStorage định kỳ
                 if (currentEpisodeIndex !== -1 && episodes[currentEpisodeIndex]) {
                     savePlaybackProgress(episodes[currentEpisodeIndex].id, audio.currentTime);
                 }
@@ -644,18 +678,15 @@
             }
         });
 
-        // Khi kết thúc tập -> tự động phát tập tiếp theo & lưu đã xem xong
         audio.addEventListener('ended', () => {
             if (currentEpisodeIndex !== -1 && episodes[currentEpisodeIndex]) {
                 saveCompletedEpisode(episodes[currentEpisodeIndex].id);
             }
-
             if (sleepTimerMode === 'end') {
                 clearSleepTimer();
                 updatePlayIcon(false);
                 return;
             }
-
             if (currentEpisodeIndex < episodes.length - 1) {
                 playEpisode(currentEpisodeIndex + 1);
             } else {
@@ -663,7 +694,6 @@
             }
         });
 
-        // Tốc độ phát (Speed)
         const speedBtn = document.getElementById('btn-speed');
         speedBtn.addEventListener('click', () => {
             currentSpeedIndex = (currentSpeedIndex + 1) % speeds.length;
@@ -672,9 +702,7 @@
             speedBtn.textContent = `${spd.toFixed(2).replace('.00', '.0')}x`;
         });
 
-        // ==========================================
-        // 7. HẸN GIỜ TẮT (SLEEP TIMER)
-        // ==========================================
+        // SLEEP TIMER
         const timerBtn = document.getElementById('btn-timer');
         const timerModal = document.getElementById('modal-timer');
         const timerBadge = document.getElementById('timer-badge');
@@ -700,7 +728,6 @@
                         audio.pause();
                         updatePlayIcon(false);
                         clearSleepTimer();
-                        alert("Đã tắt audio theo hẹn giờ.");
                     }, minutes * 60 * 1000);
                 }
                 timerModal.classList.add('hidden');
@@ -714,9 +741,7 @@
             timerBadge.classList.add('hidden');
         }
 
-        // ==========================================
-        // 8. TÌM KIẾM TẬP
-        // ==========================================
+        // SEARCH
         const searchInput = document.getElementById('search-input');
         const clearSearchBtn = document.getElementById('btn-clear-search');
 
@@ -738,9 +763,7 @@
             renderEpisodesList(episodes);
         });
 
-        // ==========================================
-        // 9. SETTINGS MODAL (FOLDER ID & API KEYS)
-        // ==========================================
+        // SETTINGS
         const settingsBtn = document.getElementById('btn-settings');
         const settingsModal = document.getElementById('modal-settings');
         const closeSettingsBtn = document.getElementById('btn-close-settings');
@@ -748,25 +771,28 @@
         const resetSettingsBtn = document.getElementById('btn-reset-settings');
         const inputFolderId = document.getElementById('input-folder-id');
         const inputApiKeys = document.getElementById('input-api-keys');
+        const inputOauthClientId = document.getElementById('input-oauth-client-id');
 
         settingsBtn.addEventListener('click', () => {
-            inputFolderId.value = apiManager.folderId;
-            inputApiKeys.value = apiManager.customKeys.join('\n');
-            document.getElementById('active-key-index').textContent = `#${apiManager.keyIndex + 1}`;
+            inputFolderId.value = FIXED_FOLDER_ID;
+            inputApiKeys.value = apiManager.customKeys.join('
+');
+            inputOauthClientId.value = localStorage.getItem('oauth_client_id') || '';
             settingsModal.classList.remove('hidden');
         });
 
         closeSettingsBtn.addEventListener('click', () => settingsModal.classList.add('hidden'));
 
         saveSettingsBtn.addEventListener('click', () => {
-            const folderVal = inputFolderId.value.trim();
             const keysRaw = inputApiKeys.value.trim();
+            const oauthId = inputOauthClientId.value.trim();
 
-            if (folderVal) {
-                localStorage.setItem('current_folder_id', folderVal);
-            }
+            if (oauthId) localStorage.setItem('oauth_client_id', oauthId);
+            else localStorage.removeItem('oauth_client_id');
+
             if (keysRaw) {
-                const keysArr = keysRaw.split('\n').map(k => k.trim()).filter(k => k.length > 0);
+                const keysArr = keysRaw.split('
+').map(k => k.trim()).filter(k => k.length > 0);
                 localStorage.setItem('custom_api_keys', JSON.stringify(keysArr));
             } else {
                 localStorage.removeItem('custom_api_keys');
@@ -778,8 +804,8 @@
         });
 
         resetSettingsBtn.addEventListener('click', () => {
-            localStorage.removeItem('current_folder_id');
             localStorage.removeItem('custom_api_keys');
+            localStorage.removeItem('oauth_client_id');
             apiManager.keyIndex = 0;
             settingsModal.classList.add('hidden');
             fetchAudioFiles();
@@ -787,9 +813,6 @@
 
         document.getElementById('btn-refresh').addEventListener('click', fetchAudioFiles);
 
-        // ==========================================
-        // UTILS
-        // ==========================================
         function formatTime(sec) {
             if (isNaN(sec)) return "00:00";
             const m = Math.floor(sec / 60);
@@ -801,8 +824,11 @@
             return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
         }
 
-        // Khởi chạy ứng dụng
-        fetchAudioFiles();
+        // Init
+        window.addEventListener('load', () => {
+            initGoogleAuth();
+            fetchAudioFiles();
+        });
     </script>
 </body>
 </html>
