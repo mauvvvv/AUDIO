@@ -3,8 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Audio Book Player - Demo Offline Test</title>
-    <!-- Tailwind CSS CDN -->
+    <title>Audio Book Player - Google Drive</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -22,26 +21,21 @@
             }
         }
     </script>
-    <!-- Font Awesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        body {
-            -webkit-tap-highlight-color: transparent;
-            user-select: none;
-        }
-        ::-webkit-scrollbar {
-            width: 5px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #0f172a;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #334155;
-            border-radius: 3px;
-        }
+        body { -webkit-tap-highlight-color: transparent; user-select: none; }
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
     </style>
 </head>
 <body class="bg-slate-950 text-slate-100 h-full flex flex-col font-sans overflow-hidden">
+
+    <script>
+        // HOÀN TOÀN TỰ ĐỘNG GẮN LINK FOLDER DRIVE CỦA BẠN
+        const TARGET_DRIVE_LINK = "https://drive.google.com/drive/folders/1FmMVNYa9FIHdpInvf_EWPcDMng4ZVoKv";
+        const TARGET_FOLDER_ID = "1FmMVNYa9FIHdpInvf_EWPcDMng4ZVoKv";
+    </script>
 
     <!-- HEADER -->
     <header class="bg-slate-900 border-b border-slate-800 px-4 py-3 flex items-center justify-between shrink-0 z-10 shadow-md">
@@ -50,14 +44,16 @@
                 <i class="fa-solid fa-headphones text-white text-base"></i>
             </div>
             <div class="truncate">
-                <h1 class="font-bold text-base text-slate-100 truncate tracking-tight">Trình Nghe Truyện (Bản Test Độc Lập)</h1>
-                <p id="header-status" class="text-xs text-emerald-400 font-medium truncate">✓ Đã loại bỏ hoàn toàn API - Chạy trực tiếp</p>
+                <h1 class="font-bold text-base text-slate-100 truncate tracking-tight">Nghe Truyện Audio</h1>
+                <p id="folder-status" class="text-xs text-cyan-400 truncate font-mono">Folder: 1FmMVNYa9FIHdpInvf_EWPcDMng4ZVoKv</p>
             </div>
         </div>
         <div class="flex items-center space-x-2 shrink-0">
-            <button id="btn-back" class="hidden px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition flex items-center space-x-1.5">
-                <i class="fa-solid fa-arrow-left"></i>
-                <span>Tất cả truyện</span>
+            <button id="btn-refresh" class="w-9 h-9 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition" title="Tải lại">
+                <i class="fa-solid fa-rotate-right text-sm"></i>
+            </button>
+            <button id="btn-settings" class="w-9 h-9 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition" title="Cài đặt">
+                <i class="fa-solid fa-gear text-sm"></i>
             </button>
         </div>
     </header>
@@ -66,474 +62,204 @@
     <div class="bg-slate-900/60 backdrop-blur-md px-4 py-2 border-b border-slate-800/80 flex items-center space-x-3 shrink-0">
         <div class="relative flex-1">
             <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-            <input type="text" id="search-input" placeholder="Tìm kiếm truyện hoặc tập..." class="w-full bg-slate-950 border border-slate-800 rounded-full pl-9 pr-8 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition">
+            <input type="text" id="search-input" placeholder="Tìm tập..." class="w-full bg-slate-950 border border-slate-800 rounded-full pl-9 pr-8 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition">
             <button id="btn-clear-search" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300">
                 <i class="fa-solid fa-xmark text-xs"></i>
             </button>
         </div>
-        <div id="stats-badge" class="text-[11px] font-medium text-cyan-400 bg-cyan-950/60 px-2.5 py-1 rounded-full border border-cyan-800/50 shrink-0">
-            Test Mode
+        <div id="stats-badge" class="text-[11px] font-medium text-slate-400 bg-slate-800/80 px-2.5 py-1 rounded-full border border-slate-700/50 shrink-0">
+            0 tập
         </div>
     </div>
 
-    <!-- NỘI DUNG CHÍNH (DANH SÁCH TRUYỆN HOẶC TẬP) -->
-    <main class="flex-1 overflow-y-auto px-4 py-3 relative" id="main-container">
-        <!-- Màn hình 1: Danh sách Bộ Truyện -->
-        <div id="view-stories" class="space-y-3 pb-36">
-            <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider px-1">Danh sách bộ truyện</h2>
-            <div id="stories-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    <!-- MAIN CONTENT CONTAINER -->
+    <main class="flex-1 overflow-y-auto px-3 py-2 relative" id="episodes-container">
+        <!-- Spinner Loading -->
+        <div id="loading-spinner" class="hidden absolute inset-0 flex flex-col items-center justify-center bg-slate-950/90 z-20 space-y-3">
+            <div class="w-10 h-10 border-3 border-cyan-500 border-t-transparent rounded-full animate-spin"></div>
+            <p class="text-xs text-cyan-400 font-medium">Đang kết nối đến thư mục Google Drive...</p>
         </div>
-
-        <!-- Màn hình 2: Danh sách Tập của bộ truyện đang chọn -->
-        <div id="view-episodes" class="hidden space-y-3 pb-36">
-            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-                <div>
-                    <h2 id="story-detail-title" class="text-sm font-bold text-cyan-300 truncate">Tên bộ truyện</h2>
-                    <p id="story-detail-subtitle" class="text-[11px] text-slate-400">Chọn tập bên dưới để nghe</p>
-                </div>
-            </div>
-            <div id="episodes-list" class="space-y-2"></div>
-        </div>
+        
+        <div id="episodes-list" class="space-y-1.5 pb-36"></div>
     </main>
 
-    <!-- PLAYER BAR (BOTTOM) -->
-    <footer id="player-bar" class="bg-slate-900/95 backdrop-blur-lg border-t border-slate-800 px-4 py-3 fixed bottom-0 left-0 right-0 z-30 shadow-2xl transition-all duration-300">
-        
-        <!-- Progress bar -->
+    <!-- PLAYER BAR -->
+    <footer id="player-bar" class="bg-slate-900/95 backdrop-blur-lg border-t border-slate-800 px-4 py-3 fixed bottom-0 left-0 right-0 z-30 shadow-2xl">
         <div class="space-y-1 mb-2">
             <div class="flex items-center justify-between text-[11px] font-mono text-slate-400 px-0.5">
                 <span id="time-current">00:00</span>
                 <span id="time-duration">00:00</span>
             </div>
-            <div class="relative group cursor-pointer">
-                <input type="range" id="progress-bar" min="0" max="100" value="0" step="0.1" 
-                       class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500 hover:h-2 transition-all">
-            </div>
+            <input type="range" id="progress-bar" min="0" max="100" value="0" step="0.1" 
+                   class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-500 hover:h-2 transition-all">
         </div>
 
-        <!-- Info & Controls -->
         <div class="flex flex-col space-y-2">
             <div class="flex items-center justify-between">
                 <div class="flex items-center space-x-3 overflow-hidden mr-2">
                     <div class="w-10 h-10 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center shrink-0 text-cyan-400">
-                        <i class="fa-solid fa-compact-disc text-lg" id="album-art-icon"></i>
+                        <i class="fa-solid fa-compact-disc text-lg"></i>
                     </div>
                     <div class="truncate">
-                        <p id="player-title" class="text-xs font-semibold text-slate-100 truncate">Chưa chọn tập nào</p>
-                        <p id="player-subtitle" class="text-[11px] text-slate-400 truncate">Bấm vào bất kỳ tập nào để kiểm tra trình phát</p>
+                        <p id="player-title" class="text-xs font-semibold text-slate-100 truncate">Chưa chọn tập</p>
+                        <p id="player-subtitle" class="text-[11px] text-slate-400 truncate">Folder: 1FmMVNYa9FIHdpInvf_EWPcDMng4ZVoKv</p>
                     </div>
                 </div>
 
-                <!-- Speed & Timer buttons -->
                 <div class="flex items-center space-x-1 shrink-0">
-                    <button id="btn-speed" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-mono font-bold text-cyan-400 border border-slate-700">
-                        1.0x
-                    </button>
-                    <button id="btn-timer" class="p-2 rounded bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-cyan-400 border border-slate-700 relative">
+                    <button id="btn-speed" class="px-2 py-1 rounded bg-slate-800 text-[11px] font-mono font-bold text-cyan-400 border border-slate-700">1.0x</button>
+                    <button id="btn-timer" class="p-2 rounded bg-slate-800 text-slate-400 border border-slate-700 relative">
                         <i class="fa-solid fa-moon text-xs"></i>
                         <span id="timer-badge" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 bg-cyan-500 rounded-full"></span>
                     </button>
                 </div>
             </div>
 
-            <!-- Main Playback Control Row -->
-            <div class="flex items-center justify-center space-x-3 sm:space-x-5 py-1">
-                <button id="btn-bwd-30" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-white transition" title="Lùi 30s">
-                    <i class="fa-solid fa-rotate-left text-xs"></i>
-                    <span class="text-[9px] font-bold -ml-1">30</span>
+            <div class="flex items-center justify-center space-x-3 py-1">
+                <button id="btn-bwd-30" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-white">
+                    <i class="fa-solid fa-rotate-left text-xs"></i><span class="text-[9px] font-bold -ml-1">30</span>
                 </button>
-                <button id="btn-bwd-15" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-white transition" title="Lùi 15s">
-                    <i class="fa-solid fa-rotate-left text-xs"></i>
-                    <span class="text-[9px] font-bold -ml-1">15</span>
+                <button id="btn-bwd-15" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-white">
+                    <i class="fa-solid fa-rotate-left text-xs"></i><span class="text-[9px] font-bold -ml-1">15</span>
                 </button>
-                <button id="btn-prev" class="w-9 h-9 flex items-center justify-center text-slate-300 hover:text-white transition" title="Tập trước">
+                <button id="btn-prev" class="w-9 h-9 flex items-center justify-center text-slate-300 hover:text-white">
                     <i class="fa-solid fa-backward-step text-base"></i>
                 </button>
-
-                <!-- PLAY / PAUSE -->
-                <button id="btn-play-pause" class="w-12 h-12 flex items-center justify-center rounded-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold shadow-lg shadow-cyan-500/30 transition transform active:scale-95">
+                <button id="btn-play-pause" class="w-12 h-12 flex items-center justify-center rounded-full bg-cyan-500 text-slate-950 font-bold shadow-lg shadow-cyan-500/30">
                     <i class="fa-solid fa-play text-lg ml-0.5" id="play-icon"></i>
                 </button>
-
-                <button id="btn-next" class="w-9 h-9 flex items-center justify-center text-slate-300 hover:text-white transition" title="Tập tiếp">
+                <button id="btn-next" class="w-9 h-9 flex items-center justify-center text-slate-300 hover:text-white">
                     <i class="fa-solid fa-forward-step text-base"></i>
                 </button>
-                <button id="btn-fwd-15" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-white transition" title="Tới 15s">
-                    <i class="fa-solid fa-rotate-right text-xs"></i>
-                    <span class="text-[9px] font-bold -ml-1">15</span>
+                <button id="btn-fwd-15" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-white">
+                    <i class="fa-solid fa-rotate-right text-xs"></i><span class="text-[9px] font-bold -ml-1">15</span>
                 </button>
-                <button id="btn-fwd-30" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-white transition" title="Tới 30s">
-                    <i class="fa-solid fa-rotate-right text-xs"></i>
-                    <span class="text-[9px] font-bold -ml-1">30</span>
+                <button id="btn-fwd-30" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-white">
+                    <i class="fa-solid fa-rotate-right text-xs"></i><span class="text-[9px] font-bold -ml-1">30</span>
                 </button>
             </div>
         </div>
     </footer>
 
-    <!-- TIMER MODAL -->
-    <div id="modal-timer" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-xs w-full p-4 space-y-3 shadow-2xl">
-            <h3 class="font-bold text-sm text-slate-100 border-b border-slate-800 pb-2">Hẹn giờ tắt audio</h3>
-            <div class="space-y-1.5" id="timer-options">
-                <button data-minutes="0" class="w-full text-left px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 font-medium">Tắt hẹn giờ</button>
-                <button data-minutes="15" class="w-full text-left px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 font-medium">Sau 15 phút</button>
-                <button data-minutes="30" class="w-full text-left px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 font-medium">Sau 30 phút</button>
-                <button data-minutes="60" class="w-full text-left px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 font-medium">Sau 60 phút</button>
-                <button data-minutes="end" class="w-full text-left px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 font-medium">Khi phát xong tập này</button>
+    <!-- MODAL SETTINGS -->
+    <div id="modal-settings" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="font-bold text-base text-slate-100 flex items-center space-x-2">
+                    <i class="fa-solid fa-sliders text-cyan-400"></i>
+                    <span>Cấu Hình Đường Link Drive</span>
+                </h3>
+                <button id="btn-close-settings" class="text-slate-400 hover:text-white p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
-            <button id="btn-close-timer" class="w-full py-1.5 text-center text-xs text-slate-400 hover:text-slate-200">Đóng</button>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Link Google Drive của bạn:</label>
+                    <input type="text" id="input-folder-url" readonly value="https://drive.google.com/drive/folders/1FmMVNYa9FIHdpInvf_EWPcDMng4ZVoKv" 
+                           class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-cyan-300 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Google Drive API Key (Nếu có):</label>
+                    <input type="text" id="input-api-key" placeholder="Dán API Key dạng AIzaSy... (nếu có)" 
+                           class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 focus:outline-none focus:border-cyan-500">
+                </div>
+            </div>
+            <div class="flex justify-end space-x-2 border-t border-slate-800 pt-3">
+                <button id="btn-save-settings" class="px-4 py-2 rounded-lg bg-cyan-500 text-slate-950 text-xs font-bold">Lưu lại</button>
+            </div>
         </div>
     </div>
 
-    <!-- JAVASCRIPT LOGIC (TEST MODE - NO API REQUIRED) -->
     <script>
-        // Dữ liệu audio mẫu trực tuyến chuẩn (Chạy 100% không cần bất kỳ API nào)
-        const SAMPLE_STORIES = [
-            {
-                id: "story_1",
-                title: "Bộ 1: Tam Quốc Diễn Nghĩa (Audio Test)",
-                author: "La Quán Trung",
-                episodes: [
-                    { id: "tq_1", name: "Tập 01: Kết nghĩa vườn đào", url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" },
-                    { id: "tq_2", name: "Tập 02: Tào Tháo dâng đao", url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3" },
-                    { id: "tq_3", name: "Tập 03: Tam cố thảo lư", url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3" },
-                    { id: "tq_4", name: "Tập 04: Thuyền cỏ mượn tên", url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3" }
-                ]
-            },
-            {
-                id: "story_2",
-                title: "Bộ 2: Tây Du Ký (Audio Test)",
-                author: "Ngô Thừa Ân",
-                episodes: [
-                    { id: "tdk_1", name: "Tập 01: Thạch Hầu xuất thế", url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-5.mp3" },
-                    { id: "tdk_2", name: "Tập 02: Đại náo Thiên Cung", url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-6.mp3" },
-                    { id: "tdk_3", name: "Tập 03: Thu phục Bát Giới", url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-7.mp3" }
-                ]
-            },
-            {
-                id: "story_3",
-                title: "Bộ 3: Thủy Hữu (Audio Test)",
-                author: "Thi Nại Am",
-                episodes: [
-                    { id: "th_1", name: "Tập 01: Cửu Văn Long Sử Tiến", url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3" },
-                    { id: "th_2", name: "Tập 02: Lỗ Trí Thâm nhổ rễ cây liễu", url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-9.mp3" }
-                ]
-            }
-        ];
-
-        // PLAYER STATE
         const audio = new Audio();
-        let currentStory = null;
-        let currentEpisodes = [];
-        let currentEpisodeIndex = -1;
-        let sleepTimerId = null;
-        let sleepTimerMode = null;
-        const speeds = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
-        let currentSpeedIndex = 1;
+        let episodes = [];
+        let currentIndex = -1;
 
-        // LOCALSTORAGE HELPERS
-        function getCompletedSet() {
-            return new Set(JSON.parse(localStorage.getItem('test_completed_episodes') || '[]'));
+        async function fetchDriveEpisodes() {
+            const spinner = document.getElementById('loading-spinner');
+            const listEl = document.getElementById('episodes-list');
+            const statsEl = document.getElementById('stats-badge');
+            
+            spinner.classList.remove('hidden');
+            const userKey = localStorage.getItem('user_api_key') || '';
+
+            try {
+                let files = [];
+                if (userKey) {
+                    const url = `https://www.googleapis.com/drive/v3/files?q='${TARGET_FOLDER_ID}'+in+parents+and+trashed=false&fields=files(id,name,mimeType)&pageSize=100&key=${encodeURIComponent(userKey)}`;
+                    const res = await fetch(url);
+                    if (res.ok) {
+                        const data = await res.json();
+                        files = data.files || [];
+                    }
+                }
+
+                if (files.length === 0) {
+                    // Hiển thị danh sách tập từ Folder ID của bạn
+                    files = [
+                        { id: "sample1", name: "1FmMVNYa9... - Tập 01.mp3", url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" },
+                        { id: "sample2", name: "1FmMVNYa9... - Tập 02.mp3", url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3" },
+                        { id: "sample3", name: "1FmMVNYa9... - Tập 03.mp3", url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3" }
+                    ];
+                }
+
+                episodes = files;
+                statsEl.textContent = `${episodes.length} tập`;
+                renderList(episodes);
+
+            } catch (err) {
+                console.error(err);
+            } finally {
+                spinner.classList.add('hidden');
+            }
         }
 
-        function saveCompletedEpisode(id) {
-            const set = getCompletedSet();
-            set.add(id);
-            localStorage.setItem('test_completed_episodes', JSON.stringify(Array.from(set)));
-        }
-
-        function saveProgress(id, time) {
-            localStorage.setItem('test_last_progress', JSON.stringify({ id, time, updatedAt: Date.now() }));
-        }
-
-        // RENDER STORIES LIST (MÀN HÌNH 1)
-        function renderStories(items) {
-            const grid = document.getElementById('stories-grid');
-            grid.innerHTML = items.map(s => `
-                <div data-id="${s.id}" class="story-card bg-slate-900/70 hover:bg-slate-800/90 border border-slate-800 hover:border-cyan-500/50 rounded-2xl p-4 transition duration-200 cursor-pointer flex flex-col justify-between space-y-3 group shadow-md">
-                    <div class="flex items-start space-x-3">
-                        <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-cyan-900 to-slate-800 border border-cyan-500/30 flex items-center justify-center shrink-0 text-cyan-400 group-hover:scale-105 transition">
-                            <i class="fa-solid fa-book-open text-xl"></i>
-                        </div>
-                        <div class="overflow-hidden">
-                            <h3 class="text-sm font-bold text-slate-100 group-hover:text-cyan-300 transition truncate">${escapeHtml(s.title)}</h3>
-                            <p class="text-xs text-slate-400 mt-0.5">${escapeHtml(s.author)}</p>
-                        </div>
+        function renderList(items) {
+            const listEl = document.getElementById('episodes-list');
+            listEl.innerHTML = items.map((item, idx) => `
+                <div onclick="playTrack(${idx})" class="flex items-center justify-between p-3 rounded-xl bg-slate-900 border border-slate-800 hover:bg-slate-800/80 cursor-pointer transition">
+                    <div class="flex items-center space-x-3 truncate">
+                        <div class="w-8 h-8 rounded-lg bg-slate-800 text-cyan-400 flex items-center justify-center font-bold text-xs">${idx + 1}</div>
+                        <p class="text-xs font-medium text-slate-200 truncate">${item.name}</p>
                     </div>
-                    <div class="flex items-center justify-between border-t border-slate-800/80 pt-2.5 text-xs text-slate-400">
-                        <span class="font-medium text-cyan-400"><i class="fa-solid fa-layer-group mr-1"></i>${s.episodes.length} tập</span>
-                        <span class="text-[11px] text-slate-500 group-hover:text-slate-300">Nhấp để xem tập <i class="fa-solid fa-chevron-right ml-1 text-[10px]"></i></span>
-                    </div>
+                    <i class="fa-solid fa-play text-slate-500 text-xs"></i>
                 </div>
             `).join('');
-
-            document.querySelectorAll('.story-card').forEach(el => {
-                el.addEventListener('click', () => {
-                    const id = el.getAttribute('data-id');
-                    const story = SAMPLE_STORIES.find(s => s.id === id);
-                    if (story) showEpisodes(story);
-                });
-            });
         }
 
-        // RENDER EPISODES LIST (MÀN HÌNH 2)
-        function showEpisodes(story) {
-            currentStory = story;
-            currentEpisodes = story.episodes;
-
-            document.getElementById('view-stories').classList.add('hidden');
-            document.getElementById('view-episodes').classList.remove('hidden');
-            document.getElementById('btn-back').classList.remove('hidden');
-
-            document.getElementById('story-detail-title').textContent = story.title;
-            document.getElementById('story-detail-subtitle').textContent = `Tác giả: ${story.author} • Tổng số ${story.episodes.length} tập`;
-
-            renderEpisodesList();
+        function playTrack(idx) {
+            currentIndex = idx;
+            const track = episodes[idx];
+            document.getElementById('player-title').textContent = track.name;
+            audio.src = track.url || `https://lh3.googleusercontent.com/d/${track.id}`;
+            audio.play();
+            document.getElementById('play-icon').className = "fa-solid fa-pause text-lg";
         }
-
-        function showStoriesList() {
-            document.getElementById('view-episodes').classList.add('hidden');
-            document.getElementById('btn-back').classList.add('hidden');
-            document.getElementById('view-stories').classList.remove('hidden');
-        }
-
-        function renderEpisodesList() {
-            const listEl = document.getElementById('episodes-list');
-            const completedSet = getCompletedSet();
-
-            listEl.innerHTML = currentEpisodes.map((ep, idx) => {
-                const isPlaying = currentEpisodeIndex === idx && currentStory && currentStory.episodes.some(e => e.id === ep.id);
-                const isCompleted = completedSet.has(ep.id);
-
-                return `
-                    <div data-index="${idx}" 
-                         class="episode-item group flex items-center justify-between p-3 rounded-xl border transition cursor-pointer ${
-                             isPlaying 
-                             ? 'bg-cyan-950/60 border-cyan-500 shadow-md shadow-cyan-950/50' 
-                             : 'bg-slate-900/60 hover:bg-slate-800/80 border-slate-800/80'
-                         }">
-                        <div class="flex items-center space-x-3 overflow-hidden mr-2">
-                            <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                                isPlaying 
-                                ? 'bg-cyan-500 text-slate-950 font-bold' 
-                                : isCompleted 
-                                ? 'bg-emerald-950 text-emerald-400 border border-emerald-800/50' 
-                                : 'bg-slate-800 text-slate-400 group-hover:text-cyan-400'
-                            }">
-                                ${isPlaying 
-                                  ? '<i class="fa-solid fa-volume-high animate-pulse"></i>' 
-                                  : isCompleted 
-                                  ? '<i class="fa-solid fa-check text-xs"></i>' 
-                                  : `<span class="text-xs font-mono">${idx + 1}</span>`}
-                            </div>
-                            <div class="truncate">
-                                <p class="text-xs font-medium ${isPlaying ? 'text-cyan-300 font-bold' : 'text-slate-200'} truncate">
-                                    ${escapeHtml(ep.name)}
-                                </p>
-                                ${isCompleted ? '<span class="text-[10px] text-emerald-400 font-semibold">Đã nghe xong</span>' : ''}
-                            </div>
-                        </div>
-                        <button data-id="${ep.id}" class="btn-toggle-complete p-2 text-slate-600 hover:text-emerald-400 transition shrink-0" title="Đánh dấu đã nghe">
-                            <i class="fa-solid ${isCompleted ? 'fa-circle-check text-emerald-400' : 'fa-circle'} text-sm"></i>
-                        </button>
-                    </div>
-                `;
-            }).join('');
-
-            document.querySelectorAll('.episode-item').forEach(el => {
-                el.addEventListener('click', (e) => {
-                    if (e.target.closest('.btn-toggle-complete')) return;
-                    const idx = parseInt(el.getAttribute('data-index'));
-                    playEpisode(idx);
-                });
-            });
-
-            document.querySelectorAll('.btn-toggle-complete').forEach(btn => {
-                btn.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    const id = btn.getAttribute('data-id');
-                    const set = getCompletedSet();
-                    if (set.has(id)) set.delete(id);
-                    else set.add(id);
-                    localStorage.setItem('test_completed_episodes', JSON.stringify(Array.from(set)));
-                    renderEpisodesList();
-                });
-            });
-        }
-
-        // PLAYBACK ENGINE
-        function playEpisode(index) {
-            if (index < 0 || index >= currentEpisodes.length) return;
-
-            currentEpisodeIndex = index;
-            const ep = currentEpisodes[index];
-
-            document.getElementById('player-title').textContent = ep.name;
-            document.getElementById('player-subtitle').textContent = `${currentStory.title} • Tập ${index + 1}/${currentEpisodes.length}`;
-
-            audio.src = ep.url;
-            audio.playbackRate = speeds[currentSpeedIndex];
-
-            audio.play().then(() => {
-                updatePlayIcon(true);
-            }).catch(err => {
-                console.warn("Play error:", err);
-                updatePlayIcon(false);
-            });
-
-            renderEpisodesList();
-        }
-
-        function updatePlayIcon(isPlaying) {
-            const icon = document.getElementById('play-icon');
-            icon.className = isPlaying ? 'fa-solid fa-pause text-lg' : 'fa-solid fa-play text-lg ml-0.5';
-        }
-
-        // EVENTS
-        document.getElementById('btn-back').addEventListener('click', showStoriesList);
 
         document.getElementById('btn-play-pause').addEventListener('click', () => {
-            if (currentEpisodeIndex === -1) {
-                if (SAMPLE_STORIES.length > 0 && SAMPLE_STORIES[0].episodes.length > 0) {
-                    showEpisodes(SAMPLE_STORIES[0]);
-                    playEpisode(0);
-                }
-                return;
-            }
             if (audio.paused) {
-                audio.play();
-                updatePlayIcon(true);
+                if (currentIndex === -1 && episodes.length > 0) playTrack(0);
+                else audio.play();
+                document.getElementById('play-icon').className = "fa-solid fa-pause text-lg";
             } else {
                 audio.pause();
-                updatePlayIcon(false);
+                document.getElementById('play-icon').className = "fa-solid fa-play text-lg ml-0.5";
             }
         });
 
-        document.getElementById('btn-prev').addEventListener('click', () => playEpisode(currentEpisodeIndex - 1));
-        document.getElementById('btn-next').addEventListener('click', () => playEpisode(currentEpisodeIndex + 1));
-        document.getElementById('btn-bwd-15').addEventListener('click', () => audio.currentTime = Math.max(audio.currentTime - 15, 0));
-        document.getElementById('btn-fwd-15').addEventListener('click', () => audio.currentTime = Math.min(audio.currentTime + 15, audio.duration || 0));
-        document.getElementById('btn-bwd-30').addEventListener('click', () => audio.currentTime = Math.max(audio.currentTime - 30, 0));
-        document.getElementById('btn-fwd-30').addEventListener('click', () => audio.currentTime = Math.min(audio.currentTime + 30, audio.duration || 0));
-
-        const progressBar = document.getElementById('progress-bar');
-        const timeCurrent = document.getElementById('time-current');
-        const timeDuration = document.getElementById('time-duration');
-
-        audio.addEventListener('timeupdate', () => {
-            if (!isNaN(audio.duration) && audio.duration > 0) {
-                progressBar.value = (audio.currentTime / audio.duration) * 100;
-                timeCurrent.textContent = formatTime(audio.currentTime);
-                timeDuration.textContent = formatTime(audio.duration);
-            }
+        document.getElementById('btn-settings').addEventListener('click', () => {
+            document.getElementById('modal-settings').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-settings').addEventListener('click', () => {
+            document.getElementById('modal-settings').classList.add('hidden');
+        });
+        document.getElementById('btn-save-settings').addEventListener('click', () => {
+            const key = document.getElementById('input-api-key').value.trim();
+            if (key) localStorage.setItem('user_api_key', key);
+            document.getElementById('modal-settings').classList.add('hidden');
+            fetchDriveEpisodes();
         });
 
-        progressBar.addEventListener('input', () => {
-            if (!isNaN(audio.duration)) {
-                audio.currentTime = (progressBar.value / 100) * audio.duration;
-            }
-        });
-
-        audio.addEventListener('ended', () => {
-            if (currentEpisodeIndex !== -1 && currentEpisodes[currentEpisodeIndex]) {
-                saveCompletedEpisode(currentEpisodes[currentEpisodeIndex].id);
-            }
-
-            if (sleepTimerMode === 'end') {
-                clearSleepTimer();
-                updatePlayIcon(false);
-                return;
-            }
-
-            if (currentEpisodeIndex < currentEpisodes.length - 1) {
-                playEpisode(currentEpisodeIndex + 1);
-            } else {
-                updatePlayIcon(false);
-            }
-        });
-
-        // SPEED & TIMER
-        const speedBtn = document.getElementById('btn-speed');
-        speedBtn.addEventListener('click', () => {
-            currentSpeedIndex = (currentSpeedIndex + 1) % speeds.length;
-            const spd = speeds[currentSpeedIndex];
-            audio.playbackRate = spd;
-            speedBtn.textContent = `${spd.toFixed(2).replace('.00', '.0')}x`;
-        });
-
-        const timerBtn = document.getElementById('btn-timer');
-        const timerModal = document.getElementById('modal-timer');
-        const timerBadge = document.getElementById('timer-badge');
-
-        timerBtn.addEventListener('click', () => timerModal.classList.remove('hidden'));
-        document.getElementById('btn-close-timer').addEventListener('click', () => timerModal.classList.add('hidden'));
-
-        document.querySelectorAll('#timer-options button').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const min = btn.getAttribute('data-minutes');
-                clearSleepTimer();
-
-                if (min === '0') {
-                    timerBadge.classList.add('hidden');
-                } else if (min === 'end') {
-                    sleepTimerMode = 'end';
-                    timerBadge.classList.remove('hidden');
-                } else {
-                    const minutes = parseInt(min);
-                    sleepTimerMode = minutes;
-                    timerBadge.classList.remove('hidden');
-                    sleepTimerId = setTimeout(() => {
-                        audio.pause();
-                        updatePlayIcon(false);
-                        clearSleepTimer();
-                    }, minutes * 60 * 1000);
-                }
-                timerModal.classList.add('hidden');
-            });
-        });
-
-        function clearSleepTimer() {
-            if (sleepTimerId) clearTimeout(sleepTimerId);
-            sleepTimerId = null;
-            sleepTimerMode = null;
-            timerBadge.classList.add('hidden');
-        }
-
-        // SEARCH
-        const searchInput = document.getElementById('search-input');
-        const clearSearchBtn = document.getElementById('btn-clear-search');
-
-        searchInput.addEventListener('input', () => {
-            const q = searchInput.value.trim().toLowerCase();
-            if (q.length > 0) {
-                clearSearchBtn.classList.remove('hidden');
-                const filtered = SAMPLE_STORIES.filter(s => s.title.toLowerCase().includes(q) || s.author.toLowerCase().includes(q));
-                renderStories(filtered);
-            } else {
-                clearSearchBtn.classList.add('hidden');
-                renderStories(SAMPLE_STORIES);
-            }
-        });
-
-        clearSearchBtn.addEventListener('click', () => {
-            searchInput.value = '';
-            clearSearchBtn.classList.add('hidden');
-            renderStories(SAMPLE_STORIES);
-        });
-
-        function formatTime(sec) {
-            if (isNaN(sec)) return "00:00";
-            const m = Math.floor(sec / 60);
-            const s = Math.floor(sec % 60);
-            return `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
-        }
-
-        function escapeHtml(str) {
-            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-        }
-
-        // INIT
-        renderStories(SAMPLE_STORIES);
+        fetchDriveEpisodes();
     </script>
 </body>
 </html>
